@@ -87,7 +87,7 @@ fea-agent/
 ├── tests/        the judges of the judges: healthy + poisoned cases
 ├── tasks/        (Phase 3) benchmark briefs in YAML
 ├── scripts/      parametric deck generator, status snapshot, plots
-└── Output/       Phase 0 runs (not versioned)
+├── harness/      (Phase 2) the five agent tools + contracts\n└── Output/       Phase 0 runs (not versioned)
 ```
 
 ## Reports
