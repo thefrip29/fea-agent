@@ -63,7 +63,7 @@ lines += ["*MATERIAL, NAME=STEEL", "*ELASTIC", f"{E:.1f}, {NU}",
           "*NODE PRINT, NSET=FMID", "U",
           "*NODE PRINT, NSET=NSUPP0, TOTALS=YES", "RF",
           "*NODE PRINT, NSET=NSUPP1, TOTALS=YES", "RF",
-          "*END STEP"]
+          "*NODE FILE", "U", "*EL FILE", "S", "*END STEP"]
 
 with open(OUT, "w") as f:
     f.write("\n".join(lines) + "\n")
