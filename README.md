@@ -32,7 +32,7 @@ flowchart LR
 ```text
 Phase 0  Reference study          [████████████████████] 100%  (tag 0.1)
 Phase 1  Verifiers module         [████████████████████] 100%  (tag 1.0)
-Phase 2  Agent harness            [░░░░░░░░░░░░░░░░░░░░]  0/7
+Phase 2  Agent harness            [███░░░░░░░░░░░░░░░░░]  1/7
 Phase 3  Dataset & benchmark      [░░░░░░░░░░░░░░░░░░░░]  0/6
 Phase 4  SFT / RLVR (optional)    [░░░░░░░░░░░░░░░░░░░░]  0/6
 ```
@@ -51,7 +51,7 @@ Understand the solver and its traps on a textbook case **before** trusting an ag
 - **deceptive C3D8R**: seemingly accurate on coarse meshes but non-monotonic — three points would have wrongly concluded "stable";
 - **Euler-Bernoulli is a lower bound**: the converged 3D answer sits ~4.5% above it (shear strain neglected by the theory), reference deflection ≈ **12.4 µm** (last refinement gap < 1%).
 
-## Phase 1 — the verifiers module (in progress)
+## Phase 1 — the verifiers module (closed, tag `1.0`)
 
 A college of judges, each tested against healthy cases **and** poisoned cases ("detect, never crash"):
 
@@ -87,7 +87,8 @@ fea-agent/
 ├── tests/        the judges of the judges: healthy + poisoned cases
 ├── tasks/        (Phase 3) benchmark briefs in YAML
 ├── scripts/      parametric deck generator, status snapshot, plots
-├── harness/      (Phase 2) the five agent tools + contracts\n└── Output/       Phase 0 runs (not versioned)
+├── harness/      (Phase 2) the five agent tools + contracts
+└── Output/       Phase 0 runs (not versioned)
 ```
 
 ## Reports
