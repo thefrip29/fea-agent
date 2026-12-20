@@ -93,6 +93,9 @@ class AgentOutcome(BaseModel):
     turns: int
     reason: str
     verdict: ToolResult | None = None
+    final_answer: str | None = None
+    tokens: dict[str, int] = Field(default_factory=dict)
+    trace_path: str | None = None
     trace: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -122,8 +125,13 @@ class MistralClient:
             calls.append({"id": tc.id, "type": "function",
                           "function": {"name": tc.function.name,
                                        "arguments": args}})
+        u = getattr(r, "usage", None)
+        prompt = getattr(u, "prompt_tokens", 0) or 0
+        completion = getattr(u, "completion_tokens", 0) or 0
         return {"role": "assistant", "content": m.content or "",
-                "tool_calls": calls}
+                "tool_calls": calls,
+                "usage": {"prompt": prompt, "completion": completion,
+                          "total": prompt + completion}}
 
 
 def _dispatch(name: str, args: dict, spec: BeamSpec, run_dir: Path):
@@ -154,8 +162,20 @@ def _dispatch(name: str, args: dict, spec: BeamSpec, run_dir: Path):
 
 def run_agent(brief: str, spec: BeamSpec | None = None,
               run_root: Path = Path("runs"), client=None,
-              model: str = MODEL, max_turns: int = 12) -> AgentOutcome:
-    """Run the plan -> simulate -> verify -> replan loop on one brief."""
+              model: str = MODEL, max_turns: int = 12,
+              max_consecutive_failures: int = 3) -> AgentOutcome:
+    """Run the plan -> simulate -> verify -> replan loop on one brief.
+
+    Task 2.4: a tool that fails max_consecutive_failures times in a row
+    stops the loop (no infinite burning); its quantified reason is the
+    stop reason. Task 2.5: every run writes run_dir/trace.json (brief,
+    spec, steps with arguments and payloads, tokens, duration, verdict).
+    A run_verifiers PASS lets the model conclude with a final answer;
+    a FAIL is fed back as an observable to replan from.
+    """
+    import time
+    from datetime import datetime, timezone
+
     spec = spec or BeamSpec()
     if client is None:
         key = os.environ.get("MISTRAL_API_KEY")
@@ -164,19 +184,52 @@ def run_agent(brief: str, spec: BeamSpec | None = None,
         client = MistralClient(api_key=key)
 
     run_dir = fresh_run_dir(run_root)
+    started_at = datetime.now(timezone.utc).isoformat()
+    t0 = time.monotonic()
     messages = [{"role": "system", "content": _system_prompt(spec)},
                 {"role": "user", "content": brief}]
     trace: list[dict[str, Any]] = []
+    tokens = {"prompt": 0, "completion": 0, "total": 0}
     verdict: ToolResult | None = None
+    passed = False
+    fail_streak: dict[str, int] = {}
+
+    def finish(outcome: AgentOutcome) -> AgentOutcome:
+        doc = {
+            "brief": brief, "model": model, "spec": spec.model_dump(),
+            "run_dir": str(run_dir), "started_at": started_at,
+            "duration_s": round(time.monotonic() - t0, 2),
+            "turns": outcome.turns, "max_turns": max_turns,
+            "done": outcome.done, "stop_reason": outcome.reason,
+            "final_answer": outcome.final_answer, "tokens": tokens,
+            "steps": trace,
+            "verdict": outcome.verdict.model_dump() if outcome.verdict else None,
+        }
+        trace_path = run_dir / "trace.json"
+        trace_path.write_text(json.dumps(doc, indent=2))
+        outcome.trace_path = str(trace_path)
+        outcome.tokens = dict(tokens)
+        return outcome
 
     for turn in range(1, max_turns + 1):
         msg = client.chat_complete(model, messages, TOOL_SCHEMAS)
+        usage = msg.pop("usage", None)
+        if usage:
+            for k in tokens:
+                tokens[k] += usage.get(k, 0)
         messages.append(msg)
         calls = msg.get("tool_calls") or []
         if not calls:
-            return AgentOutcome(done=True, turns=turn, verdict=verdict,
-                                reason="model answered without tool calls",
-                                trace=trace)
+            return finish(AgentOutcome(
+                done=True, turns=turn, verdict=verdict,
+                reason=("final answer after PASS" if passed else
+                        "model answered without tool calls"),
+                final_answer=msg.get("content") or None, trace=trace))
+        if passed:
+            return finish(AgentOutcome(
+                done=True, turns=turn, verdict=verdict,
+                reason="verdict PASS obtained; model called tools instead "
+                       "of concluding", trace=trace))
         for call in calls:
             fn = call["function"]
             name = fn["name"]
@@ -186,29 +239,33 @@ def run_agent(brief: str, spec: BeamSpec | None = None,
                 args = {}
                 result = ToolResult(tool=name, ok=False,
                                     reason=f"unparseable arguments: {exc}")
-                trace.append({"turn": turn, "tool": name, "arguments": {},
-                             "ok": False, "reason": result.reason})
-                messages.append({"role": "tool", "tool_call_id": call["id"],
-                                 "name": name,
-                                 "content": result.model_dump_json()})
-                continue
-            result, spec = _dispatch(name, args, spec, run_dir)
+            else:
+                result, spec = _dispatch(name, args, spec, run_dir)
             trace.append({"turn": turn, "tool": name, "arguments": args,
-                          "ok": result.ok, "reason": result.reason})
+                          "ok": result.ok, "reason": result.reason,
+                          "payload": result.payload})
             messages.append({"role": "tool", "tool_call_id": call["id"],
                              "name": name,
                              "content": result.model_dump_json()})
+            # task 2.4: stop after N consecutive failures of the same tool
+            if result.ok:
+                fail_streak[name] = 0
+            else:
+                fail_streak[name] = fail_streak.get(name, 0) + 1
+                if fail_streak[name] >= max_consecutive_failures:
+                    return finish(AgentOutcome(
+                        done=False, turns=turn, verdict=verdict,
+                        reason=f"{name} failed {fail_streak[name]} "
+                               f"consecutive times: {result.reason}",
+                        trace=trace))
             if name == "run_verifiers":
                 verdict = result
                 if result.ok:
-                    return AgentOutcome(done=True, turns=turn,
-                                        verdict=verdict, reason=result.reason,
-                                        trace=trace)
-                # FAIL: feed the quantified reason back and let the model
-                # replan (task 2.4 surface) - the loop continues.
-    return AgentOutcome(done=False, turns=max_turns, verdict=verdict,
-                        reason=f"max_turns={max_turns} reached without a "
-                               f"PASS verdict", trace=trace)
+                    passed = True     # let the model conclude next turn
+    return finish(AgentOutcome(
+        done=False, turns=max_turns, verdict=verdict,
+        reason=f"max_turns={max_turns} reached without a PASS verdict",
+        trace=trace))
 
 
 def main(argv=None) -> int:
@@ -238,8 +295,12 @@ def main(argv=None) -> int:
         print(f"[turn {step['turn']}] {step['tool']} "
               f"{'ok' if step['ok'] else 'FAIL'}: {step['reason']}")
     print(f"done={outcome.done} turns={outcome.turns} reason={outcome.reason}")
+    if outcome.final_answer:
+        print(f"final answer: {outcome.final_answer}")
     if outcome.verdict:
         for v in outcome.verdict.payload.get("verdicts", []):
             print(f"  [{'PASS' if v['ok'] else 'FAIL'}] {v['judge']}: "
                   f"{v['reason']}")
+    if outcome.trace_path:
+        print(f"trace: {outcome.trace_path}")
     return 0 if (outcome.verdict and outcome.verdict.ok) else 1

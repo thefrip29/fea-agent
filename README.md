@@ -32,7 +32,7 @@ flowchart LR
 ```text
 Phase 0  Reference study          [████████████████████] 100%  (tag 0.1)
 Phase 1  Verifiers module         [████████████████████] 100%  (tag 1.0)
-Phase 2  Agent harness            [█████████░░░░░░░░░░░]  3/7
+Phase 2  Agent harness            [████████████████████] 100%  (closed 2026-12-20)
 Phase 3  Dataset & benchmark      [░░░░░░░░░░░░░░░░░░░░]  0/6
 Phase 4  SFT / RLVR (optional)    [░░░░░░░░░░░░░░░░░░░░]  0/6
 ```
@@ -73,7 +73,7 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 68 tests
+python -m pytest -v        # 73 tests
 ```
 
 The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
@@ -94,6 +94,16 @@ fea-agent/
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — Phase 2 closed: error recovery, traces, metrics, full-scale test (session 5)
+
+**Objective.** Close tasks 2.4–2.7 and with them phase 2: formalized error recovery, per-run JSON traces, aggregate metrics, and the full-scale exit criterion.
+
+**Method.** 2.4: the loop stops when one tool fails N times in a row (default 3) — no infinite burning; the quantified reason becomes the stop reason. 2.5: every run writes `run_dir/trace.json` (brief, spec, steps with arguments and payloads, tokens captured from the API usage, duration, verdict, final answer); a PASS lets the model conclude with a final natural-language answer. 2.6: `harness/metrics.py` aggregates traces (success rate, tokens per success, turns, duration); CLI `python -m harness.metrics`. 2.7: `scripts/full_scale.py` runs the brief N times with P = 500 N; a run succeeds when the college PASSes and the deflection is < 1 mm.
+
+**Results.** 73 tests green (5 new). **Full-scale live: 5/5 consecutive successful runs** on "Does this beam hold 500 N with deflection < 1 mm?" — each run: college PASS (equilibrium 250+250 = 500 N, stress ratio 0.984), deflection 6.04 µm << 1 mm, final answer in natural language. Real metrics over the 5 traces: success rate 1.0, avg 6.0 turns, avg 5.66 s, 36 957 tokens total (~7 391/success). Proof: `73 passed in 4.96s` + full-scale transcript + metrics CLI output. **Phase 2 exit criterion met: 5 consecutive successful runs with exploitable traces.**
+
+**Next.** Phase 3: the benchmark (20–40 YAML tasks with hand-computed ground truths, runner, failure taxonomy, model comparison).
 
 ### 2026-12-20 — The agent loop runs live (session 4, tasks 2.2 + 2.3)
 
