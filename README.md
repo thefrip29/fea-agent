@@ -32,7 +32,7 @@ flowchart LR
 ```text
 Phase 0  Reference study          [████████████████████] 100%  (tag 0.1)
 Phase 1  Verifiers module         [████████████████████] 100%  (tag 1.0)
-Phase 2  Agent harness            [███░░░░░░░░░░░░░░░░░]  1/7
+Phase 2  Agent harness            [█████████░░░░░░░░░░░]  3/7
 Phase 3  Dataset & benchmark      [░░░░░░░░░░░░░░░░░░░░]  0/6
 Phase 4  SFT / RLVR (optional)    [░░░░░░░░░░░░░░░░░░░░]  0/6
 ```
@@ -73,7 +73,7 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 62 tests
+python -m pytest -v        # 68 tests
 ```
 
 The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
@@ -87,13 +87,23 @@ fea-agent/
 ├── tests/        the judges of the judges: healthy + poisoned cases
 ├── tasks/        (Phase 3) benchmark briefs in YAML
 ├── scripts/      parametric deck generator, status snapshot, plots
-├── harness/      (Phase 2) the five agent tools + contracts
+├── harness/      (Phase 2) the five agent tools + contracts + agent loop
 └── Output/       Phase 0 runs (not versioned)
 ```
 
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — The agent loop runs live (session 4, tasks 2.2 + 2.3)
+
+**Objective.** Close task 2.2 (sandbox) and task 2.3 (the agent loop): a Mistral model drives the five tools by itself, end to end.
+
+**Method.** 2.2: `harness/sandbox.py` — `fresh_run_dir()` gives every run a unique, empty, isolated box (tools only ever write inside their run_dir; `solve_fea` already runs ccx in a subprocess with timeout). 2.3: `harness/agent.py` — the loop sends the brief + tool schemas to the model (native function calling), executes each call through a dispatch table, and feeds every `ToolResult` back as a tool message. The model never touches paths: the harness injects the run box and the spec; its only choices are *which* tool to call and the mesh parameters (`elem_size`, `elem_type`) — the replanning surface of task 2.4. The loop stops on a `run_verifiers` PASS, on a final answer without tool calls, or at `max_turns`; a FAIL verdict does **not** stop it — it is fed back as an observable to replan from. CLI: `python -m harness "<brief>"`.
+
+**Results.** 68 tests green (6 new: sandbox isolation, full chain driven by a scripted fake model, replan after a FAIL verdict, max_turns stop, garbage mesh parameters refused as a verdict). **Live smoke test with `mistral-small-latest`**: the model drove create_cad → mesh → solve_fea → extract_results → run_verifiers in 5 turns, all three judges PASS (deflection ratio 1.015, stress 0.984). Proof: `68 passed in 5.75s` + live transcript above.
+
+**Next.** Task 2.4 error recovery (replan after N failures — the surface already exists), 2.5 trace JSON, 2.6 metrics, 2.7 the full-scale test: 5 consecutive successful runs on "Does this beam hold 500 N with deflection < 1 mm?".
 
 ### 2026-12-20 — The full chain runs end to end (session 3)
 
