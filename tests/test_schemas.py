@@ -31,3 +31,18 @@ def test_the_five_tools_are_declared_and_documented():
                  "extract_results", "run_verifiers"):
         fn = getattr(tools, name)
         assert fn.__doc__.strip(), f"{name} must carry its contract"
+
+
+def test_elem_type_is_validated_at_the_door():
+    assert BeamSpec().elem_type == "C3D8"
+    with pytest.raises(Exception):
+        BeamSpec(elem_type="C3D4")       # tet: out of the hex contract
+    with pytest.raises(Exception):
+        BeamSpec(elem_type="c3d8")       # case matters: never guess
+
+
+@pytest.mark.parametrize("elem_type", ["C3D8", "C3D8R"])
+def test_both_phase_0_element_types_are_accepted(elem_type):
+    # the phase-0 campaign compared these two: locking vs deceptive
+    # coarse-mesh accuracy - the harness must let the agent pick either
+    assert BeamSpec(elem_type=elem_type).elem_type == elem_type

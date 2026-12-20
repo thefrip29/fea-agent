@@ -74,12 +74,19 @@ def create_cad(spec: BeamSpec, run_dir: Path) -> ToolResult:
                  "bbox": {k: [lo, hi] for k, (lo, hi) in actual.items()}})
 
 
-def mesh(step_path: Path, run_dir: Path) -> ToolResult:
+def mesh(step_path: Path, spec: BeamSpec, run_dir: Path) -> ToolResult:
     """Mesh beam.step with Gmsh and export run_dir/mesh.inp for CalculiX.
+
+    The spec carries the two mesh choices the phase-0 campaign proved
+    matter: elem_size (target size - call with decreasing sizes to build
+    the refinement series the convergence judge eats) and elem_type
+    (C3D8 fully integrated vs C3D8R reduced: locking vs deceptive
+    coarse-mesh accuracy). Both must be supported, never hardcoded.
 
     Physical groups become node sets with the phase-0 names the college
     expects: NSUPP0, NSUPP1 (supports), FMID (loaded edge), plus NANCH
-    anchors for the rigid body modes.
+    anchors for the rigid body modes - reconstituted geometrically,
+    never trusted from the STEP names.
     """
     raise NotImplementedError("sprint after the design freeze")
 

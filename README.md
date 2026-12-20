@@ -73,7 +73,7 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 51 tests
+python -m pytest -v        # 54 tests
 ```
 
 The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
@@ -94,6 +94,16 @@ fea-agent/
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — Mesh types enter the contract (session 2)
+
+**Objective.** Make the element type a first-class citizen of the harness, so the agent can *choose* it and the judges can *see* it. The phase-0 campaign proved the mesh changes the answer: C3D8 locks on coarse meshes (over-stiff, −26%), C3D8R is deceptively accurate and non-monotonic.
+
+**Method.** `BeamSpec` gains `elem_type` (`Literal["C3D8", "C3D8R"]`, validated at the door — "C3D4" or "c3d8" are refused, never guessed). The `mesh` contract now takes the spec: `elem_size` drives the refinement series the convergence judge eats, `elem_type` the element formulation. Both must be supported by the implementation, never hardcoded. Physical groups will be reconstituted geometrically, never trusted from STEP names.
+
+**Results.** 54 tests green (3 new: validation at the door, both phase-0 types accepted via a parametrized test). Proof: `54 passed in 2.36s`.
+
+**Next.** The `mesh` sprint itself: Gmsh reads `beam.step`, physical groups → NSUPP0/NSUPP1/FMID/NANCH, export `mesh.inp`, for both element types and a refinement series.
 
 ### 2026-12-20 — First tool implemented: create_cad
 

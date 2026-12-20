@@ -6,7 +6,7 @@ Design rules, carried over from phase 1:
 - every quantity is SI, validated at the door: the mm<->m poison of
   phase 1 dies here, before any file is written.
 """
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, PositiveFloat
 
@@ -20,6 +20,7 @@ class BeamSpec(BaseModel):
     nu: float = Field(0.3, gt=-1.0, lt=0.5)   # Poisson ratio, physical range
     P: PositiveFloat = 1000.0          # total applied load (N)
     elem_size: PositiveFloat = 0.008    # target mesh size (m)
+    elem_type: Literal["C3D8", "C3D8R"] = "C3D8"   # hex formulation, phase-0 lessons
 
 
 class ToolResult(BaseModel):
