@@ -73,7 +73,7 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 54 tests
+python -m pytest -v        # 62 tests
 ```
 
 The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
@@ -94,6 +94,16 @@ fea-agent/
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — The full chain runs end to end (session 3)
+
+**Objective.** Implement the four remaining tools — `mesh`, `solve_fea`, `extract_results`, `run_verifiers` — so the harness drives CAD → mesh → CalculiX → verdict without human hands.
+
+**Method.** `mesh`: Gmsh imports `beam.step` and builds a transfinite hex mesh sized by `elem_size` (nx even for the mid-span load plane, ny/nz ≥ 2 for the anchors); node sets are reconstituted **geometrically from node coordinates** and verified (expected counts) before ok=True. `solve_fea`: deck tail mirroring the proven phase-0 script (supports, rigid-body anchors, load spread over every FMID node, output requests exactly what the college reads), ccx run in a subprocess with timeout; a missing ccx binary is a wiring error (ValueError). `extract_results`: facts (reactions, deflection) via the phase-1 parsers, with detected file counts. `run_verifiers`: hands the sealed box to `run_checks` with the spec as judgment context; a malformed box raises ValueError (sealed-box rule).
+
+**Results.** 62 tests green, including two end-to-end runs through the real solver: the reference beam (elem_size 0.02, C3D8) **PASSes all three judges** (deflection ratio 1.015, stress 0.984); a coarse C3D8 mesh (0.1) is solved without error but **REJECTED** by the college (bounds 0.722, stress 0.670) — the phase-0 locking lesson, now reproduced by the harness itself. Default spec (0.008): PASS, stress ratio 0.993. C3D8R at 0.02: deflection passes (1.094) but stress is rejected (0.805) — the college discriminates formulations. Proof: `62 passed in 3.07s` + driver transcripts.
+
+**Next.** Task 2.2 sandbox hardening (isolated directory), 2.3 the mistral-small agent loop (function calling), 2.4 error recovery (replan on quantified reasons).
 
 ### 2026-12-20 — Mesh types enter the contract (session 2)
 
