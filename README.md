@@ -73,10 +73,10 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 25 tests: no other dependency required
+python -m pytest -v        # 51 tests
 ```
 
-Re-running the simulations requires `gmsh` and `ccx` (CalculiX); see `scripts/make_beam_inp.py` and `scripts/status.sh`.
+The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
 
 ## Repository layout
 
@@ -94,6 +94,36 @@ fea-agent/
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — First tool implemented: create_cad
+
+**Objective.** Close the `create_cad` sprint and repair the public mirror: two dated reports (2026-11-27, 2026-12-03) had been lost from this README and are reinserted below.
+
+**Method.** CadQuery box L×h×b, corner at the origin (x 0→L, y 0→h, z 0→b — the case conventions). *Detect, never guess*: before `ok=True` the exported solid is checked — bounding box against the conventions, volume against L·h·b, non-empty STEP file. Domain failures return `ToolResult(ok=False, reason=...)`; a missing cadquery install is a wiring error and raises `ValueError`. Dependencies engraved in `pyproject.toml`: pydantic, cadquery, gmsh; `harness` added to the packaged modules.
+
+**Results.** 51 tests green (2 new in `tests/test_tools.py`: healthy export with geometry checks, poisoned export returning a verdict instead of raising). Proof: `51 passed in 1.97s`.
+
+**Next.** `mesh`: Gmsh reads `beam.step`, physical groups reconstituted geometrically (face x=0 → NSUPP0, x=L → NSUPP1, edge x=L/2,y=h → FMID, plus NANCH anchors), export `mesh.inp` for CalculiX.
+
+### 2026-12-03 — Phase 2 kickoff: five contracts, one rule
+
+**Objective.** Open phase 2: the harness that lets an LLM agent drive the toolchain (CAD → mesh → CalculiX → verification).
+
+**Method.** Contracts before code. `harness/schemas.py` defines `BeamSpec` (Pydantic, SI validated at the door — the mm↔m poison of phase 1 dies here) and `ToolResult(tool, ok, reason, payload)`. `harness/tools.py` declares the five tools — `create_cad`, `mesh`, `solve_fea`, `extract_results`, `run_verifiers` — each with its documented contract, all still `NotImplementedError` until their sprint. One rule carried over from phase 1: **tools never raise domain errors at the agent** — a domain failure is `ok=False` with a quantified reason the model can act on; a wiring error is a `ValueError`.
+
+**Results.** 49 tests green (5 new contract tests in `tests/test_schemas.py`). Commits `206d8c4` (contracts + deps), `ba95ac0` (U and S fields requested in the .frd), `6d15662` (schemas rename + README mirror).
+
+**Next.** Implement `create_cad` (CadQuery box → `beam.step`), then `mesh` (Gmsh, physical groups reconstituted geometrically).
+
+### 2026-11-27 — Judging stresses (phase 1 closed, tag `1.0`)
+
+**Objective.** Add a stress judge so the college can reject a run whose stresses are wrong even when the deflection looks right — and close phase 1.
+
+**Method.** Von Mises on the **tension fiber** (face y = 0, at a height h from the load, outside the Saint-Venant zone), compared to the closed-form sigma_max. The global max von Mises lives in the load zone and *grows* with refinement (2.82 MPa at nx = 160 vs 1.5 MPa analytic): it stays as information in the reason, never in the verdict.
+
+**Results.** 44 tests green. Real ratios on the phase-0 runs: 0.873 (nx = 20), 0.993 (nx = 160) — the band [0.87 ; 1.15] accepts the converged run and rejects the locked one. The CLI speaks three voices (equilibrium, bounds, stress): `python -m verifiers runs/demo_3pb` → PASS, exit 0. Code: `30def74`, tag `1.0`.
+
+**Next.** Phase 2: the agent harness — five tools around one sealed run box.
 
 ### 2026-11-26 — Judging simulation results
 

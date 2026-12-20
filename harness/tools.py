@@ -14,9 +14,64 @@ def create_cad(spec: BeamSpec, run_dir: Path) -> ToolResult:
     """Build the beam solid with CadQuery and export run_dir/beam.step.
 
     The geometry carries the case conventions the college relies on:
-    x = beam axis, y = height, load along -y at x = L/2, top edge.
+    x = beam axis (0 -> L), y = height (0 -> h), z = width (0 -> b),
+    corner at the origin, load along -y at x = L/2, top edge.
+
+    Detect, never guess: the exported solid is checked (bounding box,
+    volume vs L*h*b, non-empty STEP) before ok=True. Domain failures
+    come back as ok=False + reason; a missing cadquery install is a
+    wiring error and raises ValueError.
     """
-    raise NotImplementedError("sprint after the design freeze")
+    try:
+        import cadquery as cq
+    except ImportError as exc:
+        raise ValueError(
+            "create_cad requires cadquery (pip install cadquery)"
+        ) from exc
+
+    run_dir = Path(run_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    step_path = run_dir / "beam.step"
+    try:
+        solid = cq.Workplane("XY").box(
+            spec.L, spec.h, spec.b, centered=(False, False, False)
+        )
+        shape = solid.val()
+        cq.exporters.export(shape, str(step_path))
+    except Exception as exc:
+        return ToolResult(tool="create_cad", ok=False,
+                          reason=f"cadquery build/export failed: {exc}")
+
+    if not step_path.is_file() or step_path.stat().st_size == 0:
+        return ToolResult(tool="create_cad", ok=False,
+                          reason=f"no usable STEP file at {step_path}")
+
+    box = shape.BoundingBox()
+    expected = {"x": (0.0, spec.L), "y": (0.0, spec.h), "z": (0.0, spec.b)}
+    actual = {"x": (box.xmin, box.xmax),
+              "y": (box.ymin, box.ymax),
+              "z": (box.zmin, box.zmax)}
+    for axis, (lo, hi) in expected.items():
+        if (abs(actual[axis][0] - lo) > 1e-9
+                or abs(actual[axis][1] - hi) > 1e-9):
+            return ToolResult(
+                tool="create_cad", ok=False,
+                reason=f"bounding box {axis}={actual[axis]} "
+                       f"!= expected {(lo, hi)}")
+
+    volume = shape.Volume()
+    ref_volume = spec.L * spec.h * spec.b
+    if abs(volume - ref_volume) > 1e-6 * ref_volume:
+        return ToolResult(tool="create_cad", ok=False,
+                          reason=f"volume {volume:.6e} != L*h*b "
+                                 f"{ref_volume:.6e}")
+
+    return ToolResult(
+        tool="create_cad", ok=True,
+        reason=f"beam.step exported ({step_path.stat().st_size} bytes)",
+        payload={"step_path": str(step_path),
+                 "volume_m3": volume,
+                 "bbox": {k: [lo, hi] for k, (lo, hi) in actual.items()}})
 
 
 def mesh(step_path: Path, run_dir: Path) -> ToolResult:

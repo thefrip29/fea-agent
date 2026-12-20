@@ -7,10 +7,10 @@ name = "fea-agent"
 version = "0.1.0"
 description = "LLM-driven agent for CAE/FEA simulations with hand-written physics verifiers"
 requires-python = ">=3.10"
-dependencies = ["numpy", "matplotlib"]
+dependencies = ["numpy", "matplotlib", "pydantic", "cadquery", "gmsh"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
 
 [tool.setuptools]
-packages = ["verifiers", "solutions"]
+packages = ["verifiers", "solutions", "harness"]
