@@ -66,6 +66,24 @@ A college of judges, each tested against healthy cases **and** poisoned cases ("
 
 Status: **44 tests green**. Oracles are the real Phase 0 numbers (hand-computed or measured), never copies of the code under test.
 
+## Phase 2 — the agent harness (closed, tag `2.0`)
+
+An LLM drives the toolchain by itself: natural-language brief → plan → simulate → verify → replan, every run judged by the Phase 1 college. Five tools around one sealed run box, contracts first (`BeamSpec` validated at the door in SI, `ToolResult(tool, ok, reason, payload)` uniform — domain failures are verdicts, wiring errors are `ValueError`):
+
+| Tool | Role | Key rule |
+| --- | --- | --- |
+| `create_cad` | CadQuery box → `beam.step` | geometry checked (bounding box, volume) before `ok` |
+| `mesh` | Gmsh transfinite hexes → `mesh.inp` | node sets reconstituted geometrically, counts verified; `elem_type` honored (C3D8 / C3D8R) |
+| `solve_fea` | full CalculiX deck + `ccx` subprocess | timeout; solver failure = verdict with stderr tail |
+| `extract_results` | `.dat` / `.frd` → facts | file counts detected, never guessed |
+| `run_verifiers` | sealed box → the college | verdicts as payload = the future RLVR reward signal |
+
+Around them, the loop (`harness/agent.py`): the model drives the tools by native function calling, but **never touches paths** — the harness injects the run box and the spec; its only choices are which tool to call and the mesh parameters. A FAIL verdict is fed back as an observable to replan from (refine the mesh, switch formulation); N consecutive failures of one tool stop the loop. Every run writes `trace.json` (steps with payloads, API tokens, duration, verdict, final answer); `harness/metrics.py` aggregates them; `scripts/full_scale.py` runs the exit-criterion brief N times.
+
+**Proofs.** Live full-scale test: **5/5 consecutive runs** on "Does this beam hold 500 N with deflection < 1 mm?" — college PASS each time (equilibrium 250+250 N, stress ratio 0.984), deflection 6.04 µm, final answer in natural language. Chain-level poisons in the suite: coarse C3D8 locking rejected (ratio 0.722), load mismatch rejected by equilibrium, stiffness/units mismatch rejected by bounds, C3D8R deception caught by the stress judge.
+
+Status: **closed 2026-12-20** (tag `2.0`, commit `e14c6f9`) — exit criterion met 15 days ahead of plan: 5 consecutive successful runs with exploitable traces. **38 tests green in 4 files** — the suite tests the complete chain, not individual functions.
+
 ## Getting started
 
 ```bash
