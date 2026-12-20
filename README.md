@@ -32,7 +32,7 @@ flowchart LR
 ```text
 Phase 0  Reference study          [████████████████████] 100%  (tag 0.1)
 Phase 1  Verifiers module         [████████████████████] 100%  (tag 1.0)
-Phase 2  Agent harness            [████████████████████] 100%  (closed 2026-12-20)
+Phase 2  Agent harness            [████████████████████] 100%  (tag 2.0)
 Phase 3  Dataset & benchmark      [░░░░░░░░░░░░░░░░░░░░]  0/6
 Phase 4  SFT / RLVR (optional)    [░░░░░░░░░░░░░░░░░░░░]  0/6
 ```
