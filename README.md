@@ -73,7 +73,7 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 73 tests
+python -m pytest -v        # 38 tests
 ```
 
 The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
@@ -84,7 +84,7 @@ The harness tools need `cadquery` and `gmsh` (installed with the package); runni
 fea-agent/
 ├── solutions/    the answer key: closed-form analytic formulas (3PB bending, tension)
 ├── verifiers/    the judges: equilibrium, bounds, convergence + .ccx parser
-├── tests/        the judges of the judges: healthy + poisoned cases
+├── tests/        the chain suite: full-pipeline runs, healthy + poisoned
 ├── tasks/        (Phase 3) benchmark briefs in YAML
 ├── scripts/      parametric deck generator, status snapshot, plots
 ├── harness/      (Phase 2) the five agent tools + contracts + agent loop
@@ -94,6 +94,16 @@ fea-agent/
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — Test suite rebuilt around the complete chain (session 6)
+
+**Objective.** Stop the test count from growing with the file count: replace per-function tests with tests that run the complete chain.
+
+**Method.** New `tests/test_chain.py`: one test = one full run of the pipeline (spec → CAD → mesh → ccx → facts → college), healthy or poisoned; when it fails, the judge's quantified reason names the broken link. Hybrid decision: keep only the poisons a single-run chain cannot reach — `test_convergence.py` (inverted/oscillating series), `test_ccx_io.py` + `test_frd.py` (corrupted parser inputs). Small contracts the chain cannot reach alone (spec door, sandbox isolation, metrics aggregation, CLI exit code) are folded into `test_chain.py`. Nine redundant files deleted.
+
+**Results.** 38 tests in 4 files (was 85 in 13), all green in ~7 s — including the chain-level poisons: locking rejected, load mismatch rejected by equilibrium, stiffness/units mismatch rejected by bounds, C3D8R deception caught by the stress judge, refinement convergence through three real runs. Proof: `38 passed in 7.01s`.
+
+**Next.** Phase 3 benchmark — new tasks will need no new test files.
 
 ### 2026-12-20 — Phase 2 closed: error recovery, traces, metrics, full-scale test (session 5)
 
