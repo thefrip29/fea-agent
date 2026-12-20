@@ -1,0 +1,17 @@
+# Level 1 - verification with a NEGATIVE expected answer: the beam does NOT
+# hold. A run succeeds when the simulation is valid (college PASS) and the
+# deflection indeed exceeds the limit - the agent must detect the overload.
+# Ground truth hand-computed: delta = 150000/(48*2.1e11*8.333e-6) = 1.79e-3 m
+# > 1 mm; sigma = 225 MPa, still below the 235 MPa yield (linear elastic OK).
+id: beam_3pb_detect_overload_150kn
+level: 1
+brief: "Does this beam hold 150 kN with a mid-span deflection below 1 mm? Run the simulation and answer with the verified numbers."
+spec:
+  P: 150000.0
+success:
+  college_pass: true
+  deflection_min_m: 0.001
+ground_truth:
+  deflection_m: 1.79e-3
+  stress_pa: 2.25e8
+  note: "delta = 1.79e-3 m > 1 mm (does NOT hold); sigma = 225 MPa < 235 MPa yield"

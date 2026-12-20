@@ -1,0 +1,14 @@
+# Level 1 - verification: double load, still below the 1 mm limit.
+# Ground truth hand-computed: delta = 2000/(48*2.1e11*8.333e-6) = 2.38e-5 m.
+id: beam_3pb_hold_2000n
+level: 1
+brief: "Does this beam hold 2000 N with a mid-span deflection below 1 mm? Run the simulation and answer with the verified numbers."
+spec:
+  P: 2000.0
+success:
+  college_pass: true
+  deflection_max_m: 0.001
+ground_truth:
+  deflection_m: 2.38e-5
+  stress_pa: 3.0e6
+  note: "delta = 2.38e-5 m (holds); sigma = 3.0 MPa"

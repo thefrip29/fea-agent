@@ -239,3 +239,38 @@ def test_chain_cli_verdict_on_a_real_run(tmp_path, capsys):
     assert main([str(tmp_path)]) == 0           # exit code 0 = PASS
     out = capsys.readouterr().out
     assert "[PASS] equilibrium" in out and "PASS" in out
+
+
+def test_chain_benchmark_runner_end_to_end(tmp_path):
+    # phase 3: the runner drives a real task file x a scripted model and
+    # writes the CSV - the whole benchmark loop in one test
+    from harness.benchmark import run_benchmark
+    task_dir = tmp_path / "tasks"
+    task_dir.mkdir()
+    (task_dir / "t1.yaml").write_text(
+        "id: t1\n"
+        "brief: Does the beam hold 500 N below 1 mm?\n"
+        "spec: {P: 500.0}\n"
+        "success: {college_pass: true, deflection_max_m: 0.001}\n")
+
+    def factory():
+        return FakeClient([
+            call("create_cad"),
+            call("mesh", {"elem_size": 0.02}),
+            call("solve_fea"),
+            call("extract_results"),
+            call("run_verifiers"),
+            {"role": "assistant", "content": "holds: 6 um < 1 mm",
+             "tool_calls": []},
+        ])
+
+    rows = run_benchmark(task_dir, ["fake-model"],
+                         run_root=tmp_path / "runs",
+                         out_csv=tmp_path / "results" / "bench.csv",
+                         client_factory=factory)
+    assert len(rows) == 1
+    assert rows[0]["success"] == 1 and rows[0]["failure_class"] == "success"
+    assert rows[0]["deflection_m"] < 0.001
+    csv_text = (tmp_path / "results" / "bench.csv").read_text()
+    assert "task_id,level,model,success" in csv_text
+    assert "t1,1,fake-model,1,success" in csv_text

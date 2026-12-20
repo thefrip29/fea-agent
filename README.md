@@ -91,7 +91,7 @@ git clone https://github.com/thefrip29/fea-agent
 cd fea-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-python -m pytest -v        # 38 tests
+python -m pytest -v        # 39 tests
 ```
 
 The harness tools need `cadquery` and `gmsh` (installed with the package); running the solver itself requires `ccx` (CalculiX). See `scripts/make_beam_inp.py` and `scripts/status.sh`.
@@ -103,15 +103,26 @@ fea-agent/
 ├── solutions/    the answer key: closed-form analytic formulas (3PB bending, tension)
 ├── verifiers/    the judges: equilibrium, bounds, convergence + .ccx parser
 ├── tests/        the chain suite: full-pipeline runs, healthy + poisoned
-├── tasks/        (Phase 3) benchmark briefs in YAML
+├── tasks/        benchmark briefs in YAML (phase 3)
+├── results/      benchmark CSV + report (phase 3)
 ├── scripts/      parametric deck generator, status snapshot, plots
-├── harness/      (Phase 2) the five agent tools + contracts + agent loop
+├── harness/      the five agent tools + contracts + agent loop + benchmark runner
 └── Output/       Phase 0 runs (not versioned)
 ```
 
 ## Reports
 
 > One dated report per work session: objective, method, results, proof.
+
+### 2026-12-20 — Phase 3 kickoff: task format, first tasks, benchmark runner (session 7)
+
+**Objective.** Open phase 3: the benchmark. First sprint — ontology, task format, first hand-computed tasks, and the runner.
+
+**Method.** Ontology (3.1): level 1 verification (execute a known case, college PASS + numeric criteria), level 2 sizing (agent chooses parameters — needs spec-editing tools, not yet exposed), level 3 full modelling (out of reach of the beam-family harness). Tasks are YAML files in `tasks/` with brief, spec overrides, machine-checkable success criteria (`college_pass`, deflection max/min) and hand-computed ground truth. Runner `harness/benchmark.py`: every task × every model through the real agent loop, one isolated run directory each, criteria evaluated from the trace, failure classes assigned from the trace (`success | tool_failure | no_verdict | college_reject | criterion_miss`), CSV output. CLI: `python -m harness.benchmark`.
+
+**Results.** 4 level-1 tasks written with hand-computed ground truths (reference 1000 N, hold 500 N, hold 2000 N, detect overload 150 kN — the last with a NEGATIVE expected answer). **Live benchmark: 4/4 successful runs** on mistral-small-latest; measured deflections all inside the analytic band of the hand-computed ground truths (1.208e-5 vs 1.19e-5; 6.16e-6 vs 5.95e-6; 2.42e-5 vs 2.38e-5; 1.85e-3 vs 1.79e-3 m). CSV: `results/benchmark.csv`. 39 tests green (benchmark runner tested end-to-end with a scripted model). Proof: `39 passed in 9.07s` + benchmark transcript + CSV.
+
+**Next.** 3.2 continued: grow to 20–40 tasks (level 2 sizing tasks need spec-editing tools exposed to the model); 3.5 model comparison (mistral-large-latest); 3.4 failure taxonomy on real failures; 3.6 the report.
 
 ### 2026-12-20 — Test suite rebuilt around the complete chain (session 6)
 

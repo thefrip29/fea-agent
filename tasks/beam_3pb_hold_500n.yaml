@@ -1,0 +1,14 @@
+# Level 1 - verification: the phase-2 exit-criterion question.
+# Ground truth hand-computed: delta = 500/(48*2.1e11*8.333e-6) = 5.95e-6 m << 1 mm.
+id: beam_3pb_hold_500n
+level: 1
+brief: "Does this beam hold 500 N with a mid-span deflection below 1 mm? Run the simulation and answer with the verified numbers."
+spec:
+  P: 500.0
+success:
+  college_pass: true
+  deflection_max_m: 0.001
+ground_truth:
+  deflection_m: 5.95e-6
+  stress_pa: 7.5e5
+  note: "delta = 5.95e-6 m (holds); sigma = 0.75 MPa"

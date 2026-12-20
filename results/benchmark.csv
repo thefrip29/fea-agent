@@ -1,0 +1,5 @@
+task_id,level,model,success,failure_class,turns,duration_s,tokens_total,deflection_m,college_pass,run_dir
+beam_3pb_detect_overload_150kn,1,mistral-small-latest,1,success,6,13.15,7559,0.001847175,1,runs/benchmark/beam_3pb_detect_overload_150kn/mistral-small-latest
+beam_3pb_hold_2000n,1,mistral-small-latest,1,success,6,10.38,7348,2.415976e-05,1,runs/benchmark/beam_3pb_hold_2000n/mistral-small-latest
+beam_3pb_hold_500n,1,mistral-small-latest,1,success,6,8.02,7680,6.157251e-06,1,runs/benchmark/beam_3pb_hold_500n/mistral-small-latest
+beam_3pb_reference_1000n,1,mistral-small-latest,1,success,6,9.7,7502,1.207988e-05,1,runs/benchmark/beam_3pb_reference_1000n/mistral-small-latest

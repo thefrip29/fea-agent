@@ -1,0 +1,13 @@
+# Level 1 - verification: execute the known reference case and judge it.
+# Ground truth hand-computed: delta = PL^3/(48EI), I = bh^3/12 = 8.333e-6 m^4.
+id: beam_3pb_reference_1000n
+level: 1
+brief: "Run the reference three-point bending case (1000 N, steel, L = 1 m, 100x100 mm section) and report whether it passes the college of verifiers."
+spec: {}
+success:
+  college_pass: true
+  deflection_max_m: 0.001
+ground_truth:
+  deflection_m: 1.19e-5
+  stress_pa: 1.5e6
+  note: "delta = 1000/(48*2.1e11*8.333e-6) = 1.19e-5 m; sigma = (PL/4)(h/2)/I = 1.5 MPa"
